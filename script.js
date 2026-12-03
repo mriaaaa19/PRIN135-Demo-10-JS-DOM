@@ -1,273 +1,252 @@
-const STORAGE_KEY = "prin135-todos";
-
-const defaultTodos = [
-  { id: "1", text: "Task M", hours: 1, completed: false },
-  { id: "2", text: "Task A", hours: 2.5, completed: true },
-  { id: "3", text: "Task P", hours: 6, completed: false },
+/* Data */
+let todos = [
+    { "id": "1", "text": "Task 1", "hours": 1, "completed": true },
+    { "id": "2", "text": "Task 2", "hours": 2, "completed": false }
 ];
 
-function loadTodos() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (Array.isArray(saved)) return saved;
-  } catch (e) {}
-  return defaultTodos;
-}
-
-function saveTodos() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-  } catch (e) {}
-}
-
-let todos = loadTodos();
 let currentFilter = "all";
-let editingId = null;
 
+/* DOM Elements */
 const list = document.getElementById("todo-list");
+
 const form = document.getElementById("todo-form");
 const input = document.getElementById("todo-input");
 const hoursInput = document.getElementById("hours-input");
-const clearCompletedBtn = document.getElementById("clear-completed");
-const toggleAllBtn = document.getElementById("toggle-all");
-const filterButtons = document.querySelectorAll(".filter");
+
 const countEl = document.getElementById("todo-count");
 
+const filterButtons = document.querySelectorAll(".filter");
+
+const toggleAllBtn = document.getElementById("toggle-all");
+
+const clearCompletedBtn = document.getElementById("clear-completed");
+
+/* Functions */
 function getDifficulty(hours) {
-  if (hours > 5) return "Hard";
-  if (hours > 2) return "Medium";
-  return "Easy";
-}
-
-function parseHours(value) {
-  const parsed = parseFloat(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-function formatHours(n) {
-  return String(Math.round(n * 100) / 100);
-}
-
-function totalHoursLeft() {
-  let total = 0;
-  for (const todo of todos) {
-    if (!todo.completed && typeof todo.hours === "number") total += todo.hours;
-  }
-  return total;
-}
-
-function visibleTodos() {
-  if (currentFilter === "active") return todos.filter((t) => !t.completed);
-  if (currentFilter === "completed") return todos.filter((t) => t.completed);
-  return todos;
+    if (hours > 5) return "Hard";
+    if (hours > 2) return "Medium";
+    return "Easy";
 }
 
 function createTodoElement(todo) {
-  if (todo.id === editingId) return createEditElement(todo);
+    const li = document.createElement("li");
+    li.className = "todo-item" + (todo.completed ? " completed" : "");
+    li.dataset.id = todo.id;
 
-  const li = document.createElement("li");
-  li.className = "todo-item" + (todo.completed ? " completed" : "");
-  li.dataset.id = todo.id;
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = todo.completed;
 
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.checked = todo.completed;
-  checkbox.setAttribute("aria-label", `Mark "${todo.text}" as done`);
+    const text = document.createElement("span");
+    text.className = "todo-text";
+    text.textContent = todo.text;
 
-  const text = document.createElement("span");
-  text.className = "todo-text";
-  text.textContent = todo.text;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "delete-btn";
+    del.textContent = "×";
 
-  const hours = typeof todo.hours === "number" ? todo.hours : 0;
-  const difficulty = getDifficulty(hours);
-  const label = document.createElement("span");
-  label.classList.add("difficulty", `difficulty-${difficulty.toLowerCase()}`);
-  label.textContent = `${difficulty} · ${formatHours(hours)}h`;
+    li.append(checkbox, text);
 
-  const del = document.createElement("button");
-  del.type = "button";
-  del.className = "delete-btn";
-  del.textContent = "×";
-  del.setAttribute("aria-label", `Delete "${todo.text}"`);
+    const hours = typeof todo.hours === "number" ? todo.hours : 0;
+    const difficulty = getDifficulty(hours);
+    const label = document.createElement("span");
+    label.className = `difficulty difficulty-${difficulty.toLowerCase()}`;
+    label.textContent = `${difficulty} · ${hours}h`;
+    li.append(label);
 
-  li.append(checkbox, text, label, del);
-  return li;
-}
-
-function createEditElement(todo) {
-  const li = document.createElement("li");
-  li.className = "todo-item editing";
-  li.dataset.id = todo.id;
-
-  const textInput = document.createElement("input");
-  textInput.type = "text";
-  textInput.className = "edit-input edit-text";
-  textInput.value = todo.text;
-  textInput.maxLength = 200;
-
-  const hoursEdit = document.createElement("input");
-  hoursEdit.type = "number";
-  hoursEdit.className = "edit-input edit-hours";
-  hoursEdit.min = "0";
-  hoursEdit.step = "0.25";
-  hoursEdit.value = todo.hours;
-
-  li.append(textInput, hoursEdit);
-  return li;
+    li.append(del);
+    return li;
 }
 
 function render() {
-  const items = visibleTodos();
-
-  if (items.length === 0) {
-    const empty = document.createElement("li");
-    empty.className = "empty-state";
-    empty.textContent =
-      todos.length === 0
-        ? "Nothing to do. Add a task above!"
-        : `No ${currentFilter} tasks.`;
-    list.replaceChildren(empty);
-  } else {
+    const items = visibleTodos();
     list.replaceChildren(...items.map(createTodoElement));
-  }
 
-  const remaining = todos.filter((t) => !t.completed).length;
-  const hoursLeft = formatHours(totalHoursLeft());
-  countEl.textContent =
-    `${remaining} item${remaining === 1 ? "" : "s"} left | ` +
-    `${hoursLeft} hour${hoursLeft === "1" ? "" : "s"} remaining`;
+    const remaining = todos.filter((t) => !t.completed).length;
+    const hoursLeft = totalHoursLeft();
+    countEl.textContent =
+        `${remaining} item${remaining === 1 ? "" : "s"} left | ` +
+        `${hoursLeft} hour${hoursLeft === 1 ? "" : "s"} remaining`;
 
-  clearCompletedBtn.hidden = !todos.some((t) => t.completed);
+    filterButtons.forEach((btn) => {
+        const active = btn.dataset.filter === currentFilter;
+        btn.classList.toggle("active", active);
+    });
 
-  toggleAllBtn.hidden = todos.length === 0;
-  toggleAllBtn.textContent =
-    todos.length > 0 && todos.every((t) => t.completed)
-      ? "Mark all active"
-      : "Mark all done";
+    toggleAllBtn.hidden = todos.length === 0;
+    toggleAllBtn.textContent = todos.length > 0 && todos.every((t) => t.completed) ? "Mark all active" : "Mark all done";
 
-  filterButtons.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.filter === currentFilter);
-  });
-
-  if (editingId) {
-    const field = list.querySelector(".edit-text");
-    if (field) {
-      field.focus();
-      field.select();
-    }
-  }
-
-  saveTodos();
+    const hasCompleted = todos.some((t) => t.completed);
+    clearCompletedBtn.hidden = !hasCompleted;
 }
 
 function addTodo(text, hours) {
-  todos.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    text,
-    hours,
-    completed: false,
-  });
-  render();
+    todos.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text,
+        hours,
+        completed: false,
+    });
+
+    render();
+}
+
+function parseHours(value) {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 function deleteTodo(id) {
-  todos = todos.filter((t) => t.id !== id);
-  if (editingId === id) editingId = null;
-  render();
+    todos = todos.filter((t) => t.id !== id);
+    render();
 }
 
 function toggleTodo(id) {
-  const todo = todos.find((t) => t.id === id);
-  if (todo) todo.completed = !todo.completed;
-  render();
+    const todo = todos.find((t) => t.id === id);
+    if (todo) todo.completed = !todo.completed;
+    render();
+}
+
+function totalHoursLeft() {
+    let total = 0;
+    for (const todo of todos) {
+        if (!todo.completed && typeof todo.hours === "number") {
+            total += todo.hours;
+        }
+    }
+    return total;
+}
+
+function visibleTodos() {
+    if (currentFilter === "active") return todos.filter((t) => !t.completed);
+    if (currentFilter === "completed") return todos.filter((t) => t.completed);
+    return todos;
 }
 
 function toggleAll() {
-  const allDone = todos.length > 0 && todos.every((t) => t.completed);
-  todos.forEach((t) => (t.completed = !allDone));
-  render();
+    const allDone = todos.length > 0 && todos.every((t) => t.completed);
+    todos.forEach((t) => (t.completed = !allDone));
+    render();
 }
 
 function clearCompleted() {
-  todos = todos.filter((t) => !t.completed);
-  render();
+    todos = todos.filter((t) => !t.completed);
+    render();
 }
 
-function startEdit(id) {
-  editingId = id;
-  render();
+function editTodo(id, text) {
+    const todo = todos.find((t) => t.id === id);
+    if (!todo) return;
+    if (text) {
+        todo.text = text;
+    } else {
+        todos = todos.filter((t) => t.id !== id);
+    }
+    render();
 }
 
-function cancelEdit() {
-  editingId = null;
-  render();
+function editHours(id, hours) {
+    const todo = todos.find((t) => t.id === id);
+    if (todo) todo.hours = hours;
+    render();
 }
 
-function commitEdit(li) {
-  const todo = todos.find((t) => t.id === li.dataset.id);
-  if (todo) {
-    const newText = li.querySelector(".edit-text").value.trim();
-    if (newText) todo.text = newText;
-    todo.hours = parseHours(li.querySelector(".edit-hours").value);
-  }
-  editingId = null;
-  render();
+function editInPlace(targetEl, editInput, onSave) {
+    let finished = false;
+    const finish = (save) => {
+        if (finished) return;
+        finished = true;
+        if (save) onSave(editInput.value);
+        else render();
+    };
+
+    editInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") finish(true);
+        else if (e.key === "Escape") finish(false);
+    });
+    editInput.addEventListener("blur", () => finish(true));
+
+    targetEl.replaceWith(editInput);
+    editInput.focus();
+    editInput.select();
 }
 
+function startEditingText(li) {
+    const id = li.dataset.id;
+    const todo = todos.find((t) => t.id === id);
+    const textEl = li.querySelector(".todo-text");
+    if (!todo || !textEl) return;
+
+    const editInput = document.createElement("input");
+    editInput.type = "text";
+    editInput.className = "edit-input";
+    editInput.value = todo.text;
+    editInput.maxLength = 200;
+    editInput.setAttribute("aria-label", "Edit task");
+
+    editInPlace(textEl, editInput, (value) => editTodo(id, value.trim()));
+}
+
+function startEditingHours(li) {
+    const id = li.dataset.id;
+    const todo = todos.find((t) => t.id === id);
+    const labelEl = li.querySelector(".difficulty");
+    if (!todo || !labelEl) return;
+
+    const editInput = document.createElement("input");
+    editInput.type = "number";
+    editInput.className = "edit-input edit-hours";
+    editInput.min = "0";
+    editInput.step = "0.25";
+    editInput.value = typeof todo.hours === "number" ? todo.hours : 0;
+    editInput.setAttribute("aria-label", "Edit hours estimate");
+
+    editInPlace(labelEl, editInput, (value) => editHours(id, parseHours(value)));
+}
+
+
+/* Event Listeners */
 form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const text = input.value.trim();
-  if (!text) return;
-  addTodo(text, parseHours(hoursInput.value));
-  input.value = "";
-  hoursInput.value = "";
-  input.focus();
+    e.preventDefault();
+    const text = input.value.trim();
+    const hours = parseHours(hoursInput.value);
+    if (!text) return;
+    addTodo(text, hours);
+    input.value = "";
+    hoursInput.value = "";
+    input.focus();
 });
 
 list.addEventListener("click", (e) => {
-  if (e.target.matches(".delete-btn")) {
-    deleteTodo(e.target.closest(".todo-item").dataset.id);
-  }
+    if (e.target.matches(".delete-btn")) {
+        deleteTodo(e.target.closest(".todo-item").dataset.id);
+    }
 });
 
 list.addEventListener("change", (e) => {
-  if (e.target.matches('input[type="checkbox"]')) {
-    toggleTodo(e.target.closest(".todo-item").dataset.id);
-  }
+    if (e.target.matches('input[type="checkbox"]')) {
+        toggleTodo(e.target.closest(".todo-item").dataset.id);
+    }
 });
 
-list.addEventListener("dblclick", (e) => {
-  if (e.target.matches(".todo-text, .difficulty")) {
-    startEdit(e.target.closest(".todo-item").dataset.id);
-  }
-});
-
-list.addEventListener("keydown", (e) => {
-  const li = e.target.closest(".todo-item.editing");
-  if (!li) return;
-  if (e.key === "Enter") {
-    e.preventDefault();
-    commitEdit(li);
-  } else if (e.key === "Escape") {
-    cancelEdit();
-  }
-});
-
-list.addEventListener("focusout", (e) => {
-  const li = e.target.closest(".todo-item.editing");
-  if (!li || editingId !== li.dataset.id) return;
-  if (li.contains(e.relatedTarget)) return;
-  commitEdit(li);
+filterButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        render();
+    });
 });
 
 toggleAllBtn.addEventListener("click", toggleAll);
+
 clearCompletedBtn.addEventListener("click", clearCompleted);
 
-filterButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    currentFilter = btn.dataset.filter;
-    render();
-  });
+list.addEventListener("dblclick", (e) => {
+    if (e.target.matches(".todo-text")) {
+        startEditingText(e.target.closest(".todo-item"));
+    } else if (e.target.matches(".difficulty")) {
+        startEditingHours(e.target.closest(".todo-item"));
+    }
 });
 
 render();
